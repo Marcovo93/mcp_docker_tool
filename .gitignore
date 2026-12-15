@@ -1,0 +1,12 @@
+#system file
+.env
+.venv/
+.idea/
+.DS_Store
+__pycache__/
+src/
+
+#file test
+docker_mcptool_test.py
+docker_mcptool_old.py
+test*
