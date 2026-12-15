@@ -271,7 +271,7 @@ def detach_exec_run(
     it removes automatically container. Accept only 2 parameters:
     docker_image: image you want use for dockers container es: 'ubuntu:latest'
     command: bash command for dockers container es 'cp sandbox sandbox_copy && ls sandbox_copy'
-    volumes: you can expose a specific users path in the dockers containers, in the 'only read mode. If you want to
+    volumes: you can expose a specific users path in the dockers containers, in 'read-only mode'. If you need. copy there and work on that copy
     return: returncode and stdout bash output
 
 
