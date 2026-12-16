@@ -32,4 +32,21 @@ Clona il repository e sincronizza le dipendenze con `uv`:
 ```bash
 git clone [https://github.com/Marcovo93/mcp_docker_tool.git](https://github.com/Marcovo93/mcp_docker_tool.git)
 cd mcp_docker_tool
-uv sync
+v sync
+```
+
+## Qualità delle definizioni (TDQS)
+
+Valutazione eseguita con libreria `tdqs` (modello `openai/gpt-oss-20b`, specifica `1.2`):
+
+- **Valutazione complessiva:** **A (4.2 / 5)**
+- **Tool Definition Quality:** **A (4.0)**
+- **Coherence:** **A (4.5)** — *Disambiguation 5/5 · Naming Consistency 5/5 · Tool Count 5/5*
+
+| Tool | TDQS | Tier |
+| --- | --- | --- |
+| `list_images` | 4.2 | A |
+| `containers_status` | 4.0 | A |
+| `manage_containers` | 3.8 | A |
+| `build_image` | 4.2 | A |
+| `detach_exec_run` | 4.8 | A |
