@@ -19,23 +19,37 @@ mcp = MCPServer ("Docker")
 )
 def list_images() -> str:
     """
-    This tool return only dockers images. They don't need any parameters
+    This tool return only list of docker's images. They don't need any parameters
 
-    USE this tool if user need to know dockers images, or you need to know tags or short id of images.
-    DON'T USE this tool if user want manage dockers images, containers or see a container list
+    USE WHEN
+    USE this tool if user need to know tags or short id of docker's image.
+    DON'T USE this tool if user want manage a docker's images, containers or see a container list, use containers_status tool for that
     """
-    client = docker.client.from_env()
-    images_list = []
-    images = client.images.list()
-    for t in images:
-        images_list.append(
-            {
-                t.tags[0] if t.tags else "<untagged>": {
-                    "short_id": t.short_id.split(":")[1]
+
+    try:
+        client = docker.client.from_env()
+
+        images_list = []
+        images = client.images.list()
+
+        for t in images:
+            images_list.append(
+                {
+                    t.tags[0] if t.tags else "<untagged>": {
+                        "short_id": t.short_id.split(":")[1]
+                    }
                 }
-            }
+            )
+
+        return json.dumps(images_list, separators=(",", ":"))
+
+    except Exception as exception:
+        return json.dumps(
+            {
+                "is_error":True,
+                "error": str(exception)
+            },separators=(",",":")
         )
-    return json.dumps(images_list, separators=(",", ":"))
 
 
 @mcp.tool(
@@ -53,27 +67,38 @@ def containers_status(
     ] = False
 ) -> str:
     """
-    this tool return only list of docker's containers. They accept only 1 bool parameter:
-    False (default): show you up only running docker's container
-    True: show you up all docker's containers running and exited
+    this tool return only list of docker's container. it accepts only 1 bool parameter:
+    False (default): show only running docker's container
+    True: show  all docker's container running and exited
 
-    USE that tool when user ask to see docker's containers status, or you need to know id or name of each container
+    USE that tool when user ask to see docker's container status, or you need to know id or name of each container
     DON'T USE that tool for change container status. Use manage_containers tool for this job
     """
+    try:
+        client = docker.client.from_env()
 
-    client = docker.client.from_env()
-    containers_list = []
-    for container in client.containers.list(all=all_container):
-        containers_list.append(
-                {
-                    f"{container.short_id}": {
-                        "name": container.name,
-                        "image": container.image.tags[0],
-                        "status": container.status
+        containers_list = []
+        for container in client.containers.list(all=all_container):
+            containers_list.append(
+                    {
+                            container.short_id: {
+                            "name": container.name,
+                            "image": container.image.tags[0] if container.image.tags else "<untagged>",
+                            "status": container.status
+                        }
                     }
-                }
-            )
-    return json.dumps(containers_list,separators=(",",":"))
+                )
+
+        return json.dumps(containers_list, separators=(",",":"))
+
+    except Exception as exception:
+        return json.dumps(
+            {
+                "is_error":True,
+                "error": str(exception)
+            },
+            separators=(",",":")
+        )
 
 
 @mcp.tool(
@@ -95,22 +120,25 @@ def manage_containers(
         ]
     ) -> str:
     """
-    This tool manage a docker container's status using only 3 value at 'action' parameters ("start","stop","restart"),
+    This tool manage a docker container's status using 3 value at 'action' parameters ("start","stop","restart"),
     use containers_status tool to find id or name of each container:
 
     start: start a docker 'id_or_name' container
     stop: stop a  docker 'id_or_name' container
     restart: restart a  docker 'id_or_name' container
 
-    USE that tool only when user ask to change a specific docker containers status
+    USE WHEN
+    USE that tool only when user ask to manage a specific docker containers status
     DO NOT USE that tool if user don't ask you to manage a docker container status
 
     """
     try:
         client = docker.client.from_env()
+
         target_container = client.containers.get(id_or_name)
         container_id = target_container.short_id
         status_container = target_container.status
+
         match action:
             case "start":
                 if status_container == "running":
@@ -157,7 +185,7 @@ def manage_containers(
                     return json.dumps(
                         {
                             "status_container": "Already exited",
-                            "hint": f"{target_container} is this correct?"
+                            "hint": f"{container_id} is this correct?"
                         },
                         separators=(",",":")
                     )
@@ -210,14 +238,15 @@ def build_image(
         ]
 ) -> str:
     """
-    This tool create a new dockers image start from Dockerfile. They accept only 2 parameters:
+    This tool only need to create a new docker's images from Dockerfile. It accepts 2 parameter:
+
     file_path: you need to specify path where Dockerfile file lives
     image_tag: name of the image tags you want to create
-    return: return a str or DockerException
+    return: return a str
 
-    USE CONDITION
-    USE if user need to create a new dockers image start from Dockerfile
-    DON'T USE that like a research tool, it doesn't!
+    USE WHEN
+    USE this tool if user need to create a new docker's images from Dockerfile with a specific configuration
+    DON'T USE that as a search tool or when similar docker's image already exists, use list_images tool first for check, for container's status use manage_containers tool.
     """
     try:
         client = docker.client.from_env()
@@ -237,12 +266,18 @@ def build_image(
                 "is_error": True,
                 "type_error": type_error.args,
                 "hint": f"is this correct? '{file_path}', ask a correct path to pull a 'Dockerfile'"
-            }
+            },
+            separators=(",",":")
         )
 
-    except DockerException:
-        return str(DockerException)
-
+    except DockerException as docker_exception:
+        return json.dumps(
+            {
+                "is_error":True,
+                "error": str(docker_exception)
+            },
+            separators=(",",":")
+        )
 
 @mcp.tool(
     annotations=ToolAnnotations(
@@ -275,10 +310,12 @@ def detach_exec_run(
     return: returncode and stdout bash output
 
 
-    USE CONDICTION
+    USE WHEN
     USE that tool if you need to test some script or bash command in isolated and disposable sandbox
     DON'T USE that tool for manage dockers containers or images.
     """
+
+    container = None
 
     try:
         client = docker.client.from_env()
@@ -302,22 +339,22 @@ def detach_exec_run(
 
         returncode, output = container.exec_run(["bash", "-c", command])
 
-        container.kill()
-
         if returncode != 0:
             return json.dumps(
                 {
                     "is_error": True,
                     "returncode": returncode,
                     "args": str(output)
-                }
+                },
+                separators=(",",":")
             )
 
         return json.dumps(
             {
-                "returncorde": returncode,
+                "returncode": returncode,
                 "args": str(output)
-            }
+            },
+            separators=(",",":")
         )
 
 
@@ -327,9 +364,13 @@ def detach_exec_run(
             {
                 "is_error": True,
                 "exception": str(exception)
-            }
+            },
+            separators=(",", ":")
         )
 
+    finally:
+        if container:
+            container.kill()
 
 if __name__ == "__main__":
     mcp.run()
