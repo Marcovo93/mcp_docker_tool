@@ -1,7 +1,6 @@
 # MCP Docker Tool
 
 Un server Model Context Protocol (MCP) leggero per gestire container Docker ed eseguire comandi bash in isolamento, pensato per modelli AI open-weight.
-Questo server MCP permette a modelli locali di effettuare in sicurezza 
 
 ## Caratteristiche
 
