@@ -19,10 +19,11 @@ mcp = MCPServer ("Docker")
 )
 def list_images() -> str:
     """
-    This tool return only dockers images. They don't need any parameters
+    This tool return only list of docker's images. They don't need any parameters
 
-    USE this tool if user need to know dockers images, or you need to know tags or short id of images.
-    DON'T USE this tool if user want manage dockers images, containers or see a container list
+    USE WHEN
+    USE this tool if user need to know tags or short id of docker's image.
+    DON'T USE this tool if user want manage a docker's images, containers or see a container list, use containers_status tool for that
     """
 
     try:
@@ -119,7 +120,7 @@ def manage_containers(
         ]
     ) -> str:
     """
-    This tool manage a docker container's status using only 3 value at 'action' parameters ("start","stop","restart"),
+    This tool manage a docker container's status using 3 value at 'action' parameters ("start","stop","restart"),
     use containers_status tool to find id or name of each container:
 
     start: start a docker 'id_or_name' container
@@ -237,14 +238,15 @@ def build_image(
         ]
 ) -> str:
     """
-    This tool create a new dockers image start from Dockerfile. It accepts 3 parameter:
+    This tool only need to create a new docker's images from Dockerfile. It accepts 2 parameter:
+
     file_path: you need to specify path where Dockerfile file lives
     image_tag: name of the image tags you want to create
-    return: return a str or DockerException
+    return: return a str
 
     USE WHEN
-    USE if user need to create a new dockers image start from Dockerfile
-    DON'T USE that like a research tool, it doesn't!
+    USE this tool if user need to create a new docker's images from Dockerfile with a specific configuration
+    DON'T USE that as a search tool or when similar docker's image already exists, use list_images tool first for check, for container's status use manage_containers tool.
     """
     try:
         client = docker.client.from_env()
