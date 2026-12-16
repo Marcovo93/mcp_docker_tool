@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# File system
+src/
+.DS_Store
+#file test
+docker_mcptool_test.py
+docker_mcptool_old.py
+test*

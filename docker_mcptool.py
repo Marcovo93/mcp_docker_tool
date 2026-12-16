@@ -1,0 +1,335 @@
+import json
+import docker
+from docker.errors import DockerException
+from typing import Literal, Annotated
+from pydantic import Field
+from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
+
+mcp = MCPServer ("Docker")
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False
+    )
+)
+def list_images() -> str:
+    """
+    This tool return only dockers images. They don't need any parameters
+
+    USE this tool if user need to know dockers images, or you need to know tags or short id of images.
+    DON'T USE this tool if user want manage dockers images, containers or see a container list
+    """
+    client = docker.client.from_env()
+    images_list = []
+    images = client.images.list()
+    for t in images:
+        images_list.append(
+            {
+                t.tags[0] if t.tags else "<untagged>": {
+                    "short_id": t.short_id.split(":")[1]
+                }
+            }
+        )
+    return json.dumps(images_list, separators=(",", ":"))
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    )
+)
+def containers_status(
+    all_container: Annotated[
+        bool,
+        Field(description="default is False. That show only active container. if turn on True, that show all containers")
+    ] = False
+) -> str:
+    """
+    this tool return only list of docker's containers. They accept only 1 bool parameter:
+    False (default): show you up only running docker's container
+    True: show you up all docker's containers running and exited
+
+    USE that tool when user ask to see docker's containers status, or you need to know id or name of each container
+    DON'T USE that tool for change container status. Use manage_containers tool for this job
+    """
+
+    client = docker.client.from_env()
+    containers_list = []
+    for container in client.containers.list(all=all_container):
+        containers_list.append(
+                {
+                    f"{container.short_id}": {
+                        "name": container.name,
+                        "image": container.image.tags[0],
+                        "status": container.status
+                    }
+                }
+            )
+    return json.dumps(containers_list,separators=(",",":"))
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=False,
+        open_world_hint=False,
+    )
+)
+def manage_containers(
+        id_or_name: Annotated[
+            str,
+            Field(description="id or name of container to manage. use containers_status tool to find each of them")
+        ],
+        action: Annotated[
+            Literal["start","stop","restart"],
+            Field(description="start | stop | restart id_containers")
+        ]
+    ) -> str:
+    """
+    This tool manage a docker container's status using only 3 value at 'action' parameters ("start","stop","restart"),
+    use containers_status tool to find id or name of each container:
+
+    start: start a docker 'id_or_name' container
+    stop: stop a  docker 'id_or_name' container
+    restart: restart a  docker 'id_or_name' container
+
+    USE that tool only when user ask to change a specific docker containers status
+    DO NOT USE that tool if user don't ask you to manage a docker container status
+
+    """
+    try:
+        client = docker.client.from_env()
+        target_container = client.containers.get(id_or_name)
+        container_id = target_container.short_id
+        status_container = target_container.status
+        match action:
+            case "start":
+                if status_container == "running":
+                    return json.dumps(
+                        {
+                            "status_container":"Already running",
+                            "hint":f"{container_id} is this correct?"
+                        },
+                        separators=(",", ":")
+                    )
+
+                target_container.start()
+
+                return json.dumps(
+                    {
+                        "id_container": container_id,
+                        "status_container":"It's on",
+                    },
+                    separators=(",", ":")
+                )
+
+            case "stop":
+                if status_container == "exited":
+                    return json.dumps(
+                        {
+                            "status_container": "Already exited",
+                            "hint": f"{container_id} is this correct?"
+                        },
+                        separators=(",", ":")
+                    )
+
+                target_container.stop()
+
+                return json.dumps(
+                    {
+                        "id_container": container_id,
+                        "status_container": "It's off",
+                    },
+                    separators=(",", ":")
+                )
+
+            case "restart":
+                if status_container == "exited":
+                    return json.dumps(
+                        {
+                            "status_container": "Already exited",
+                            "hint": f"{target_container} is this correct?"
+                        },
+                        separators=(",",":")
+                    )
+
+                target_container.restart()
+
+                return json.dumps(
+                    {
+                        "id_container": container_id,
+                        "status_container": "It's on",
+                    },
+                    separators=(",", ":")
+                )
+
+            case _:
+                return json.dumps(
+                    {
+                        "is_error":True,
+                        "error":"invalid action"
+                    },
+                    separators=(",",":")
+                )
+
+    except Exception as e:
+        return json.dumps(
+            {
+                "is_error":True,
+                "error": f"{e}"
+            },
+            separators=(",",":")
+        )
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=False,
+        open_world_hint=False
+    )
+)
+def build_image(
+        file_path: Annotated[
+            str,
+            Field(description="insert path where Dockerfile file lives es: /Users/Py_pc/path/to/Dockerfile")
+        ],
+        image_tag: Annotated[
+            str,
+            Field(description="insert name of tags image")
+        ]
+) -> str:
+    """
+    This tool create a new dockers image start from Dockerfile. They accept only 2 parameters:
+    file_path: you need to specify path where Dockerfile file lives
+    image_tag: name of the image tags you want to create
+    return: return a str or DockerException
+
+    USE CONDITION
+    USE if user need to create a new dockers image start from Dockerfile
+    DON'T USE that like a research tool, it doesn't!
+    """
+    try:
+        client = docker.client.from_env()
+        image, build_logs = client.images.build(rm=True, path=file_path, tag=image_tag)
+
+        return json.dumps(
+            {
+                "status": "ok",
+                "detail": image.attrs
+            },
+            separators=(",", ":")
+        )
+
+    except TypeError as type_error:
+        return json.dumps(
+            {
+                "is_error": True,
+                "type_error": type_error.args,
+                "hint": f"is this correct? '{file_path}', ask a correct path to pull a 'Dockerfile'"
+            }
+        )
+
+    except DockerException:
+        return str(DockerException)
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=False,
+        open_world_hint=False
+    )
+)
+def detach_exec_run(
+        docker_image: Annotated[
+            str,
+            Field(description="insert a name of dockers image you want use for docker containers")
+        ],
+        command: Annotated[
+            str,
+            Field(description="bash command for docker containers es: 'ls -l /root'")
+        ],
+        volumes: Annotated[
+            str,
+            Field(description="volumes to expose in containers | how to use: Default = '' if you don't want expose any volumes in the container; = '/Users/py_pc/path/to/expose'")
+        ] = "",
+) -> str:
+    """
+    This tool execute a bash command in the temporary dockers containers. when the function has completed the job,
+    it removes automatically container. Accept only 2 parameters:
+    docker_image: image you want use for dockers container es: 'ubuntu:latest'
+    command: bash command for dockers container es 'cp sandbox sandbox_copy && ls sandbox_copy'
+    volumes: you can expose a specific users path in the dockers containers, in 'read-only mode'. If you need. copy there and work on that copy
+    return: returncode and stdout bash output
+
+
+    USE CONDICTION
+    USE that tool if you need to test some script or bash command in isolated and disposable sandbox
+    DON'T USE that tool for manage dockers containers or images.
+    """
+
+    try:
+        client = docker.client.from_env()
+
+        if not volumes.strip() == "":
+            container = client.containers.run(
+                image=docker_image,
+                detach=True,
+                auto_remove=True,
+                tty=True,
+                volumes={
+                    volumes: {
+                        "bind": "/sandbox",
+                        "mode": "ro",
+                    }
+                }
+            )
+
+        else:
+            container = client.containers.run(image=docker_image, detach=True, auto_remove=True, tty=True)
+
+        returncode, output = container.exec_run(["bash", "-c", command])
+
+        container.kill()
+
+        if returncode != 0:
+            return json.dumps(
+                {
+                    "is_error": True,
+                    "returncode": returncode,
+                    "args": str(output)
+                }
+            )
+
+        return json.dumps(
+            {
+                "returncorde": returncode,
+                "args": str(output)
+            }
+        )
+
+
+
+    except Exception as exception:
+        return json.dumps(
+            {
+                "is_error": True,
+                "exception": str(exception)
+            }
+        )
+
+
+if __name__ == "__main__":
+    mcp.run()
