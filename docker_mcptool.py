@@ -192,6 +192,7 @@ def manage_containers(
                     )
 
                 target_container.restart()
+                target_container.reload()
 
                 return json.dumps(
                     {
