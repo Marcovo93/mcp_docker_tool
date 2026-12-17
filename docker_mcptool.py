@@ -23,7 +23,7 @@ def list_images() -> str:
 
     USE WHEN
     USE this tool if user need to know tags or short id of docker's image.
-    DON'T USE this tool if user want manage a docker's images, containers or see a container list, use containers_status tool for that
+    DON'T USE this tool if user want manage a docker's images, containers or see a container list. Use containers_status tool to see a container's status
     """
 
     try:
@@ -152,11 +152,12 @@ def manage_containers(
                     )
 
                 target_container.start()
+                target_container.reload()
 
                 return json.dumps(
                     {
                         "id_container": container_id,
-                        "status_container":"It's on",
+                        "status_container":target_container.status,
                     },
                     separators=(",", ":")
                 )
@@ -172,11 +173,12 @@ def manage_containers(
                     )
 
                 target_container.stop()
+                target_container.reload()
 
                 return json.dumps(
                     {
                         "id_container": container_id,
-                        "status_container": "It's off",
+                        "status_container": target_container.status,
                     },
                     separators=(",", ":")
                 )
@@ -197,7 +199,7 @@ def manage_containers(
                 return json.dumps(
                     {
                         "id_container": container_id,
-                        "status_container": "It's on",
+                        "status_container": target_container.status,
                     },
                     separators=(",", ":")
                 )
@@ -305,10 +307,11 @@ def detach_exec_run(
 ) -> str:
     """
     This tool execute a bash command in the temporary dockers containers. when the function has completed the job,
-    it removes automatically container. Accept only 2 parameters:
+    it removes automatically container. Accept only 3 parameters:
     docker_image: image you want use for dockers container es: 'ubuntu:latest'
     command: bash command for dockers container es 'cp sandbox sandbox_copy && ls sandbox_copy'
-    volumes: you can expose a specific users path in the dockers containers, in 'read-only mode'. If you need. copy there and work on that copy
+    volumes: you can expose a specific users path in the dockers containers, in 'read-only mode'.
+    You can find it on path '/sandbox, if you need test or modify some files, copy it and works on
     return: returncode and stdout bash output
 
 
@@ -338,7 +341,7 @@ def detach_exec_run(
             )
 
         else:
-            container = client.containers.run(image=docker_image, detach=True, auto_remove=True, tty=True)
+            container = client.containers.run(image=docker_image, detach=True, auto_remove=True, tty=True, network_mode="none")
 
         returncode, output = container.exec_run(["bash", "-c", command])
 
@@ -347,7 +350,7 @@ def detach_exec_run(
                 {
                     "is_error": True,
                     "returncode": returncode,
-                    "args": str(output)
+                    "output": output.decode("Utf-8", error="replace")
                 },
                 separators=(",",":")
             )
@@ -355,7 +358,7 @@ def detach_exec_run(
         return json.dumps(
             {
                 "returncode": returncode,
-                "args": str(output)
+                "output": output.decode("Utf-8", error="replace")
             },
             separators=(",",":")
         )
