@@ -32,14 +32,15 @@ def list_images() -> str:
         images_list = []
         images = client.images.list()
 
-        for t in images:
-            images_list.append(
-                {
-                    t.tags[0] if t.tags else "<untagged>": {
-                        "short_id": t.short_id.split(":")[1]
+        for docker_tags in images:
+            for tags in docker_tags.tags or ["<untagged>"]:
+                images_list.append(
+                    {
+                        tags: {
+                            "short_id": docker_tags.short_id.split(":")[1]
+                        }
                     }
-                }
-            )
+                )
 
         return json.dumps(images_list, separators=(",", ":"))
 
