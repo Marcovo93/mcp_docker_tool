@@ -328,6 +328,7 @@ def detach_exec_run(
                 detach=True,
                 auto_remove=True,
                 tty=True,
+                network_mode="none",
                 volumes={
                     volumes: {
                         "bind": "/sandbox",
