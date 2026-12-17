@@ -232,7 +232,7 @@ def manage_containers(
 def build_image(
         file_path: Annotated[
             str,
-            Field(description="insert path where Dockerfile file lives es: /Users/Py_pc/path/to/Dockerfile")
+            Field(description="insert absolute path where Dockerfile file lives es: /Users/Py_pc/my_project")
         ],
         image_tag: Annotated[
             str,
