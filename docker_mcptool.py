@@ -23,7 +23,7 @@ def list_images() -> str:
 
     USE WHEN
     USE this tool if user need to know tags or short id of docker's image.
-    DON'T USE this tool if user want manage a docker's images, containers or see a container list, use containers_status tool for that
+    DON'T USE this tool if user want manage a docker's images, containers or see a container list. Use containers_status tool to see a container's status
     """
 
     try:
@@ -32,14 +32,15 @@ def list_images() -> str:
         images_list = []
         images = client.images.list()
 
-        for t in images:
-            images_list.append(
-                {
-                    t.tags[0] if t.tags else "<untagged>": {
-                        "short_id": t.short_id.split(":")[1]
+        for docker_tags in images:
+            for tags in docker_tags.tags or ["<untagged>"]:
+                images_list.append(
+                    {
+                        tags: {
+                            "short_id": docker_tags.short_id.split(":")[1]
+                        }
                     }
-                }
-            )
+                )
 
         return json.dumps(images_list, separators=(",", ":"))
 
@@ -151,11 +152,12 @@ def manage_containers(
                     )
 
                 target_container.start()
+                target_container.reload()
 
                 return json.dumps(
                     {
                         "id_container": container_id,
-                        "status_container":"It's on",
+                        "status_container":target_container.status,
                     },
                     separators=(",", ":")
                 )
@@ -171,11 +173,12 @@ def manage_containers(
                     )
 
                 target_container.stop()
+                target_container.reload()
 
                 return json.dumps(
                     {
                         "id_container": container_id,
-                        "status_container": "It's off",
+                        "status_container": target_container.status,
                     },
                     separators=(",", ":")
                 )
@@ -191,11 +194,12 @@ def manage_containers(
                     )
 
                 target_container.restart()
+                target_container.reload()
 
                 return json.dumps(
                     {
                         "id_container": container_id,
-                        "status_container": "It's on",
+                        "status_container": target_container.status,
                     },
                     separators=(",", ":")
                 )
@@ -224,13 +228,13 @@ def manage_containers(
         read_only_hint=False,
         destructive_hint=True,
         idempotent_hint=False,
-        open_world_hint=False
+        open_world_hint=True
     )
 )
 def build_image(
         file_path: Annotated[
             str,
-            Field(description="insert path where Dockerfile file lives es: /Users/Py_pc/path/to/Dockerfile")
+            Field(description="insert absolute path where Dockerfile file lives es: /Users/Py_pc/my_project")
         ],
         image_tag: Annotated[
             str,
@@ -303,10 +307,11 @@ def detach_exec_run(
 ) -> str:
     """
     This tool execute a bash command in the temporary dockers containers. when the function has completed the job,
-    it removes automatically container. Accept only 2 parameters:
+    it removes automatically container. Accept only 3 parameters:
     docker_image: image you want use for dockers container es: 'ubuntu:latest'
     command: bash command for dockers container es 'cp sandbox sandbox_copy && ls sandbox_copy'
-    volumes: you can expose a specific users path in the dockers containers, in 'read-only mode'. If you need. copy there and work on that copy
+    volumes: you can expose a specific users path in the dockers containers, in 'read-only mode'.
+    You can find it on path '/sandbox, if you need test or modify some files, copy it and works on
     return: returncode and stdout bash output
 
 
@@ -326,6 +331,7 @@ def detach_exec_run(
                 detach=True,
                 auto_remove=True,
                 tty=True,
+                network_mode="none",
                 volumes={
                     volumes: {
                         "bind": "/sandbox",
@@ -335,7 +341,7 @@ def detach_exec_run(
             )
 
         else:
-            container = client.containers.run(image=docker_image, detach=True, auto_remove=True, tty=True)
+            container = client.containers.run(image=docker_image, detach=True, auto_remove=True, tty=True, network_mode="none")
 
         returncode, output = container.exec_run(["bash", "-c", command])
 
@@ -344,7 +350,7 @@ def detach_exec_run(
                 {
                     "is_error": True,
                     "returncode": returncode,
-                    "args": str(output)
+                    "output": output.decode("Utf-8", error="replace")
                 },
                 separators=(",",":")
             )
@@ -352,7 +358,7 @@ def detach_exec_run(
         return json.dumps(
             {
                 "returncode": returncode,
-                "args": str(output)
+                "output": output.decode("Utf-8", error="replace")
             },
             separators=(",",":")
         )
