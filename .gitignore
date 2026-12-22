@@ -225,7 +225,9 @@ __marimo__/
 # File system
 src/
 .DS_Store
+
 #file test
 docker_mcptool_test.py
 docker_mcptool_old.py
 test*
+sandbox/*
