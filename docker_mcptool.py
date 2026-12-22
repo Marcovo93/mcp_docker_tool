@@ -293,57 +293,34 @@ def detach_exec_run(
             Field(description="bash command for docker containers es: 'ls -l /root'")
         ],
         volumes: Annotated[
-            str,
-            Field(description="volumes to expose in containers | how to use: Default = '' if you don't want expose any volumes in the container, else you must specify the folder name you want expose in only 'read-only' mode")
-        ] = "",
+            bool,
+            Field(description="switch to True if you want expose volumes")
+        ] = False,
 ) -> str:
     """
     This tool execute a bash command in the temporary dockers containers. when the function has completed the job,
     it removes automatically container. Accept only 3 parameters:
     docker_image: image you want use for dockers container es: 'ubuntu:latest'
     command: bash command for dockers container es 'cp sandbox sandbox_copy && ls sandbox_copy'.
-    volumes: you can expose a specific users path in the docker's container, in 'read-only mode'.
-    You can find it on path '~/mcpdocker_tool_sandbox, if you need test or modify some files, copy it and works on.
+    volumes: bool parameters, default is False. if you turn into True, expose all volumes lives in '../Project/sandbox dir'.
     return: return_code and stdout bash output
 
 
     USE WHEN
-    USE that tool if you need to test some script or bash command in isolated and disposable sandbox
+    USE that tool if you need to test some script or bash command in isolated and disposable sandbox,
     DON'T USE that tool for manage dockers containers or images.
     """
 
-    full_output = {}
     container = None
 
     try:
-        sandbox_dir = "mcpdocker_tool_sandbox"
-        sandbox_path = Path.home()/sandbox_dir
-        sandbox_volume = sandbox_path/volumes
-
+        sandbox_dir = str(Path.cwd()/"sandbox")
         client = docker.client.from_env()
 
+        if command.strip() == "":
+            raise TypeError
 
-        if not volumes.strip() == "":
-            if not sandbox_path.exists():
-                return json.dumps(
-                    {
-                        "is_error": True,
-                        "output": f"'{sandbox_path}' doesn't exists",
-                        "hint": f"user need to create '~/{sandbox_dir}'"
-                    },
-                    separators=(",", ":")
-                )
-
-            if not sandbox_volume.exists():
-                return json.dumps(
-                    {
-                        "is_error": True,
-                        "output": f"volumes '{volumes}' doesn't exists",
-                        "hint": f"ask user if name of volumes ->'{volumes}'<- is correct"
-                    },
-                    separators=(",", ":")
-                )
-
+        if volumes:
             container = client.containers.run(
                 image=docker_image,
                 detach=True,
@@ -351,7 +328,7 @@ def detach_exec_run(
                 tty=True,
                 network_mode="none",
                 volumes={
-                    str(sandbox_volume).strip(): {
+                    sandbox_dir: {
                         "bind": "/sandbox",
                         "mode": "ro",
                     }
@@ -361,23 +338,35 @@ def detach_exec_run(
         else:
             container = client.containers.run(image=docker_image, detach=True, auto_remove=True, tty=True, network_mode="none")
 
-        return_code, output = container.exec_run(["bash", "-c", command])
+        if volumes:
+            return_code, output = container.exec_run(["bash", "-c", "cp -R sandbox tmp_sandbox && cd tmp_sandbox && " + command])
+        else:
+            return_code, output = container.exec_run(["bash", "-c", command])
         clean_output = output.decode("utf-8", errors="replace").strip() if output else ""
 
-        full_output["return_code"] = return_code
-        full_output["output"] = clean_output
-
         if return_code != 0:
-            full_output["is_error"] = True
+            return json.dumps(
+                {
+                    "isError": True,
+                    "returncode": return_code,
+                    "output": clean_output
+                },
+                separators=(",", ":")
+            )
 
-        return json.dumps(full_output, separators=(",",":"))
-
-
-    except Exception as exception:
         return json.dumps(
             {
-                "is_error": True,
-                "exception": str(exception)
+                "returncode": return_code,
+                "output": clean_output
+            },
+            separators=(",", ":")
+        )
+
+    except TypeError:
+        return json.dumps(
+            {
+                "isError": True,
+                "output": "command value cannot be empty"
             },
             separators=(",", ":")
         )
@@ -385,6 +374,7 @@ def detach_exec_run(
     finally:
         if container is not None:
             container.kill()
+
 
 if __name__ == "__main__":
     mcp.run()
